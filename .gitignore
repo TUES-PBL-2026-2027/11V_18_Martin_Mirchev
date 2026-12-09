@@ -1,0 +1,56 @@
+### Build output ###
+target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+.mvn/wrapper/maven-wrapper.jar
+
+### Secrets and local configuration ###
+.env
+
+### Match videos (never committed) ###
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.m4v
+
+### Database dumps and backups ###
+*.dump
+*.backup
+backups/
+
+### Logs ###
+*.log
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### VS Code ###
+.vscode/
+
+### Eclipse / STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### OS ###
+.DS_Store
+Thumbs.db

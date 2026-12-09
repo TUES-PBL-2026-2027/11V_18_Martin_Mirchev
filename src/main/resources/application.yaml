@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: VolleyIQ
+
+  # Reads DB_PASSWORD and DB_PORT from the local .env file (the same file Docker Compose uses).
+  config:
+    import: optional:file:.env[.properties]
+
+  datasource:
+    url: jdbc:postgresql://localhost:${DB_PORT:5433}/volleyiq
+    username: volleyiq
+    password: ${DB_PASSWORD}
+
+  jpa:
+    hibernate:
+      # Prototype stage: Hibernate creates/updates tables from the entities.
+      # Will be replaced by versioned migrations and "validate" once the schema is stable.
+      ddl-auto: update
+    open-in-view: false

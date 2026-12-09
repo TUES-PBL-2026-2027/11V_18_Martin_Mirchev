@@ -1,0 +1,28 @@
+# Local development: only PostgreSQL runs in Docker, the Spring Boot app runs from the IDE / Maven.
+# The app container will be added in the deployment stage.
+#
+#   docker compose up -d db     start the database
+#   docker compose down         stop it (data stays in the pgdata volume)
+
+name: volleyiq
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: volleyiq
+      POSTGRES_USER: volleyiq
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      # Bound to localhost only. 5433 avoids clashing with another PostgreSQL on 5432.
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U volleyiq -d volleyiq"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  pgdata:
