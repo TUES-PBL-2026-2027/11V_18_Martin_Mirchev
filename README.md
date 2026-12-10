@@ -316,6 +316,7 @@ mvnw.cmd test      # Windows
 |---|---|
 | `HealthControllerTest` | `GET /api/health` връща `200` и `{"status":"UP"}`; само web слоя, без база |
 | `VolleyIqApplicationTests` | Цялото приложение стартира и се свързва с PostgreSQL |
+| `TeamRepositoryTest` | Отбор се записва и чете от PostgreSQL; базата отхвърля липсващо или празно име |
 
 Планирано покритие с напредването на проекта:
 
