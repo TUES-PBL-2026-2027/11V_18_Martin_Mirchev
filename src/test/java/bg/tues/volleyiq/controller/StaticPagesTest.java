@@ -30,6 +30,10 @@ class StaticPagesTest {
                 .andExpect(content().string(containsString("js/matches.js")));
         mockMvc.perform(get("/js/api.js")).andExpect(status().isOk());
         mockMvc.perform(get("/js/matches.js")).andExpect(status().isOk());
+        mockMvc.perform(get("/teams.html"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("js/teams.js")));
+        mockMvc.perform(get("/js/teams.js")).andExpect(status().isOk());
         mockMvc.perform(get("/css/styles.css")).andExpect(status().isOk());
     }
 }

@@ -667,12 +667,14 @@ sequenceDiagram
 ```text
 src/main/resources/static/
 ├── index.html           # мачове, навигация
+├── teams.html           # отбори и играчи
 ├── analysis.html        # видео, форма, история, отчети
 ├── css/
 │   └── styles.css
 └── js/
     ├── api.js           # общи fetch функции и обработка на HTTP грешки
     ├── matches.js       # списък, форма, състав
+    ├── teams.js         # отбори и играчи: създаване и списък
     ├── video.js         # зареждане, play/pause, seek, timestamp
     ├── analysis.js      # маркиране, Undo, обновяване на историята
     └── statistics.js    # показване на готовите метрики от backend-а

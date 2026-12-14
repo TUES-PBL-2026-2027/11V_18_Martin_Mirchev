@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Отбори и играчи · VolleyIQ</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="module" src="js/teams.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">VolleyIQ</a>
+    <nav class="nav" aria-label="Основна навигация">
+      <a href="index.html">Мачове</a>
+      <a href="teams.html" aria-current="page">Отбори и играчи</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    <h1>Отбори и играчи</h1>
+
+    <div id="message" class="message" role="alert" hidden></div>
+
+    <div class="columns">
+      <section class="panel" aria-labelledby="teams-title">
+        <h2 id="teams-title">Отбори</h2>
+        <form id="team-form" class="form-row">
+          <div class="field">
+            <label for="team-name">Име на отбора</label>
+            <input id="team-name" name="name" maxlength="100" required autocomplete="off">
+          </div>
+          <button type="submit">Добави</button>
+        </form>
+        <ul id="teams" class="list"></ul>
+        <p id="teams-empty" class="empty" hidden>Още няма отбори.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="players-title">
+        <h2 id="players-title">Играчи</h2>
+        <form id="player-form" class="form-row">
+          <div class="field">
+            <label for="player-name">Име</label>
+            <input id="player-name" name="name" maxlength="100" required autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="player-team">Отбор</label>
+            <select id="player-team" name="teamId" required></select>
+          </div>
+          <div class="field">
+            <label for="player-position">Позиция</label>
+            <select id="player-position" name="position"></select>
+          </div>
+          <button type="submit">Добави</button>
+        </form>
+
+        <div class="toolbar">
+          <label for="player-filter">Покажи</label>
+          <select id="player-filter"></select>
+        </div>
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Име</th>
+              <th scope="col">Позиция</th>
+              <th scope="col">Отбор</th>
+            </tr>
+          </thead>
+          <tbody id="players"></tbody>
+        </table>
+        <p id="players-empty" class="empty" hidden>Няма играчи.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
