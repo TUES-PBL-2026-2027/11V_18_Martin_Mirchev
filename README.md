@@ -220,22 +220,33 @@ erDiagram
 
 ## REST API
 
-Планиран договор за MVP. Всички endpoints обменят JSON.
+Договорът за MVP. Всички endpoints обменят JSON; колоната „Готов“ показва реализираните.
 
-| Метод | Път | Функция |
-|---|---|---|
-| `GET` / `POST` | `/api/teams` | Списък / създаване на отбор |
-| `GET` / `POST` | `/api/players` | Списък (филтър по `teamId`) / създаване на играч |
-| `GET` / `POST` | `/api/matches` | Списък / създаване на мач със състав |
-| `GET` | `/api/matches/{id}` | Мач, състав и геймове |
-| `POST` | `/api/matches/{id}/sets` | Добавяне на гейм |
-| `POST` | `/api/matches/{id}/start` | `DRAFT` → `ACTIVE` |
-| `POST` | `/api/matches/{id}/finalize` | `ACTIVE` → `FINALIZED` |
-| `GET` / `POST` | `/api/matches/{id}/actions` | История / запис на действие |
-| `POST` | `/api/matches/{id}/undo` | Отмяна на последното активно действие |
-| `GET` | `/api/matches/{id}/statistics` | Отчет, по избор филтриран по `matchPlayerId` / `setId` |
+| Метод | Път | Функция | Готов |
+|---|---|---|---|
+| `GET` / `POST` | `/api/teams` | Списък / създаване на отбор | ✓ |
+| `GET` / `POST` | `/api/players` | Списък (филтър по `teamId`) / създаване на играч | |
+| `GET` / `POST` | `/api/matches` | Списък / създаване на мач със състав | |
+| `GET` | `/api/matches/{id}` | Мач, състав и геймове | |
+| `POST` | `/api/matches/{id}/sets` | Добавяне на гейм | |
+| `POST` | `/api/matches/{id}/start` | `DRAFT` → `ACTIVE` | |
+| `POST` | `/api/matches/{id}/finalize` | `ACTIVE` → `FINALIZED` | |
+| `GET` / `POST` | `/api/matches/{id}/actions` | История / запис на действие | |
+| `POST` | `/api/matches/{id}/undo` | Отмяна на последното активно действие | |
+| `GET` | `/api/matches/{id}/statistics` | Отчет, по избор филтриран по `matchPlayerId` / `setId` | |
 
 Статус кодове: `200` успех, `201` създаден ресурс, `400` невалиден вход, `404` несъществуващ ресурс, `409` конфликт със състоянието (например Undo при празна история или приключен мач).
+
+Всяка грешка има едно и също JSON тяло, без stack trace. `details` изброява невалидните полета и е празен списък, когато грешката не е за конкретно поле:
+
+```json
+{
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Невалидни данни в заявката.",
+  "details": ["name: Името на отбора е задължително."]
+}
+```
 
 ## Структура на проекта
 
@@ -323,6 +334,9 @@ mvnw.cmd test      # Windows
 | `HealthControllerTest` | `GET /api/health` връща `200` и `{"status":"UP"}`; само web слоя, без база |
 | `VolleyIqApplicationTests` | Цялото приложение стартира и се свързва с PostgreSQL |
 | `TeamRepositoryTest` | Отбор се записва и чете от PostgreSQL; базата отхвърля липсващо или празно име |
+| `TeamControllerTest` | `GET` / `POST /api/teams`: `201` при създаване; `400` с четима грешка при празно, липсващо или твърде дълго име и при невалиден JSON |
+| `TeamServiceTest` | Името на отбора се записва без интервали в началото и края |
+| `ApiExceptionHandlerTest` | Еднакъв JSON за грешка при `400`, `404`, `405`, `409` и `500`, без stack trace и без вътрешни детайли |
 | `PlayerRepositoryTest` | Играч се записва с отбор и позиция (позицията не е задължителна) и се намира по отбор; базата отхвърля липсващ или несъществуващ отбор и празно име |
 
 Планирано покритие с напредването на проекта:
