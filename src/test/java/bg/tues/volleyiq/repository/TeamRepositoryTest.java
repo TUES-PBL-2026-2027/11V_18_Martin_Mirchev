@@ -10,8 +10,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import java.sql.SQLException;
-
+import static bg.tues.volleyiq.DatabaseErrors.CHECK_VIOLATION;
+import static bg.tues.volleyiq.DatabaseErrors.NOT_NULL_VIOLATION;
+import static bg.tues.volleyiq.DatabaseErrors.sqlStateOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -22,10 +23,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataJpaTest
 @Import(TestcontainersConfiguration.class)
 class TeamRepositoryTest {
-
-    /** PostgreSQL error codes. */
-    private static final String NOT_NULL_VIOLATION = "23502";
-    private static final String CHECK_VIOLATION = "23514";
 
     @Autowired
     private TeamRepository teamRepository;
@@ -62,14 +59,5 @@ class TeamRepositoryTest {
         assertThatThrownBy(() -> jdbcTemplate.update("INSERT INTO teams (name) VALUES ('   ')"))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .satisfies(error -> assertThat(sqlStateOf(error)).isEqualTo(CHECK_VIOLATION));
-    }
-
-    private static String sqlStateOf(Throwable error) {
-        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
-            if (cause instanceof SQLException sqlError) {
-                return sqlError.getSQLState();
-            }
-        }
-        return null;
     }
 }
