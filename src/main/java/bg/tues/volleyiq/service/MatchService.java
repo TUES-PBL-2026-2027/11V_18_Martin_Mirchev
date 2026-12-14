@@ -3,6 +3,7 @@ package bg.tues.volleyiq.service;
 import bg.tues.volleyiq.dto.MatchDetailsResponse;
 import bg.tues.volleyiq.dto.MatchPlayerRequest;
 import bg.tues.volleyiq.dto.MatchRequest;
+import bg.tues.volleyiq.dto.MatchSummaryResponse;
 import bg.tues.volleyiq.exception.BusinessRuleException;
 import bg.tues.volleyiq.exception.NotFoundException;
 import bg.tues.volleyiq.model.Match;
@@ -42,6 +43,18 @@ public class MatchService {
         this.matchSetRepository = matchSetRepository;
         this.teamRepository = teamRepository;
         this.playerRepository = playerRepository;
+    }
+
+    /** All matches, newest first. */
+    public List<MatchSummaryResponse> findAll() {
+        return matchRepository.findAllByOrderByMatchDateDescIdDesc().stream()
+                .map(MatchSummaryResponse::from)
+                .toList();
+    }
+
+    /** @throws NotFoundException if the match does not exist */
+    public MatchDetailsResponse getMatch(Long matchId) {
+        return toDetails(findMatch(matchId));
     }
 
     /**
@@ -94,6 +107,16 @@ public class MatchService {
             roster.add(matchPlayerRepository.save(new MatchPlayer(match, player, team, entry.jerseyNumber())));
         }
         return roster;
+    }
+
+    private MatchDetailsResponse toDetails(Match match) {
+        return MatchDetailsResponse.from(match,
+                matchPlayerRepository.findByMatchIdOrderByJerseyNumberAsc(match.getId()),
+                matchSetRepository.findByMatchIdOrderBySetNumberAsc(match.getId()));
+    }
+
+    private Match findMatch(Long id) {
+        return matchRepository.findById(id).orElseThrow(() -> new NotFoundException("Мач", id));
     }
 
     private Team findTeam(Long id) {
