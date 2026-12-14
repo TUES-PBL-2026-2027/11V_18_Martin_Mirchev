@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мачове · VolleyIQ</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="module" src="js/matches.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">VolleyIQ</a>
+    <nav class="nav" aria-label="Основна навигация">
+      <a href="index.html" aria-current="page">Мачове</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    <h1>Мачове</h1>
+
+    <div id="message" class="message" role="alert" hidden></div>
+
+    <section class="panel">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Дата</th>
+            <th scope="col">Домакин</th>
+            <th scope="col">Гост</th>
+            <th scope="col">Видео</th>
+            <th scope="col">Състояние</th>
+          </tr>
+        </thead>
+        <tbody id="matches"></tbody>
+      </table>
+      <p id="matches-empty" class="empty" hidden>Още няма мачове.</p>
+    </section>
+  </main>
+</body>
+</html>

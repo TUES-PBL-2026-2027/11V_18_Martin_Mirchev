@@ -332,6 +332,7 @@ mvnw.cmd test      # Windows
 | Тест | Какво проверява |
 |---|---|
 | `HealthControllerTest` | `GET /api/health` връща `200` и `{"status":"UP"}`; само web слоя, без база |
+| `StaticPagesTest` | Spring Boot сервира `index.html` на `/`, както и скриптовете и стиловете |
 | `VolleyIqApplicationTests` | Цялото приложение стартира и се свързва с PostgreSQL |
 | `TeamRepositoryTest` | Отбор се записва и чете от PostgreSQL; базата отхвърля липсващо или празно име |
 | `TeamControllerTest` | `GET` / `POST /api/teams`: `201` при създаване; `400` с четима грешка при празно, липсващо или твърде дълго име и при невалиден JSON |

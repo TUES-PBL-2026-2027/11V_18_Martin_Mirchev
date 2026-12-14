@@ -1,0 +1,275 @@
+/* VolleyIQ: one stylesheet for every page. No framework. */
+
+:root {
+  --color-bg: #f5f6f8;
+  --color-surface: #ffffff;
+  --color-text: #1f2430;
+  --color-muted: #5f6675;
+  --color-border: #dde0e6;
+  --color-primary: #1f5fbf;
+  --color-primary-hover: #184c99;
+  --color-error-bg: #fdecec;
+  --color-error-text: #8f1d1d;
+  --color-success-bg: #e8f5ec;
+  --color-success-text: #1d5e33;
+  --radius: 6px;
+  --space: 1rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+/* Header and navigation */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space) * 2);
+  padding: 0.75rem calc(var(--space) * 1.5);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  gap: var(--space);
+}
+
+.nav a {
+  color: var(--color-muted);
+  text-decoration: none;
+  padding: 0.25rem 0;
+  border-bottom: 2px solid transparent;
+}
+
+.nav a:hover {
+  color: var(--color-text);
+}
+
+.nav a[aria-current="page"] {
+  color: var(--color-text);
+  border-bottom-color: var(--color-primary);
+}
+
+/* Layout */
+
+.page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: calc(var(--space) * 1.5);
+}
+
+h1 {
+  margin: 0 0 var(--space);
+  font-size: 1.5rem;
+}
+
+h2 {
+  margin: 0 0 var(--space);
+  font-size: 1.15rem;
+}
+
+.panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space);
+  margin-bottom: var(--space);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space);
+  align-items: start;
+}
+
+@media (max-width: 800px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Messages */
+
+.message {
+  padding: 0.75rem var(--space);
+  border-radius: var(--radius);
+  margin-bottom: var(--space);
+}
+
+.message ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.message-error {
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+}
+
+.message-success {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.empty {
+  color: var(--color-muted);
+  margin: var(--space) 0 0;
+}
+
+/* Tables and lists */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.table th {
+  font-weight: 600;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.list {
+  list-style: none;
+  margin: var(--space) 0 0;
+  padding: 0;
+}
+
+.list li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.list li:last-child {
+  border-bottom: none;
+}
+
+/* Status badges */
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.badge-draft {
+  background: #eceef2;
+  color: #4a5060;
+}
+
+.badge-active {
+  background: #e3edfb;
+  color: #1f5fbf;
+}
+
+.badge-finalized {
+  background: #e8f5ec;
+  color: #1d5e33;
+}
+
+/* Forms */
+
+.form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.field label {
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.form-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: end;
+  flex-wrap: wrap;
+}
+
+.form-row .field {
+  flex: 1 1 10rem;
+}
+
+input,
+select {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  min-width: 0;
+}
+
+input:focus,
+select:focus,
+button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+button {
+  font: inherit;
+  padding: 0.45rem 1rem;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--color-primary);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--color-primary-hover);
+}
+
+button:disabled,
+input:disabled,
+select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+  margin: var(--space) 0 0.5rem;
+}
