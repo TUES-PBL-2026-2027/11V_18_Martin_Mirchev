@@ -2,6 +2,7 @@ package bg.tues.volleyiq.controller;
 
 import bg.tues.volleyiq.dto.MatchDetailsResponse;
 import bg.tues.volleyiq.dto.MatchRequest;
+import bg.tues.volleyiq.dto.MatchSetResponse;
 import bg.tues.volleyiq.dto.MatchSummaryResponse;
 import bg.tues.volleyiq.service.MatchService;
 import jakarta.validation.Valid;
@@ -41,5 +42,24 @@ public class MatchController {
     @ResponseStatus(HttpStatus.CREATED)
     public MatchDetailsResponse create(@Valid @RequestBody MatchRequest request) {
         return matchService.createMatch(request);
+    }
+
+    /** Adds the next set; the server picks its number. */
+    @PostMapping("/{id}/sets")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MatchSetResponse addSet(@PathVariable Long id) {
+        return matchService.addSet(id);
+    }
+
+    /** {@code DRAFT -> ACTIVE}; any other status gives 409. */
+    @PostMapping("/{id}/start")
+    public MatchDetailsResponse start(@PathVariable Long id) {
+        return matchService.startAnalysis(id);
+    }
+
+    /** {@code ACTIVE -> FINALIZED}; any other status gives 409. */
+    @PostMapping("/{id}/finalize")
+    public MatchDetailsResponse finalizeAnalysis(@PathVariable Long id) {
+        return matchService.finalizeAnalysis(id);
     }
 }

@@ -3,8 +3,10 @@ package bg.tues.volleyiq.service;
 import bg.tues.volleyiq.dto.MatchDetailsResponse;
 import bg.tues.volleyiq.dto.MatchPlayerRequest;
 import bg.tues.volleyiq.dto.MatchRequest;
+import bg.tues.volleyiq.dto.MatchSetResponse;
 import bg.tues.volleyiq.dto.MatchSummaryResponse;
 import bg.tues.volleyiq.exception.BusinessRuleException;
+import bg.tues.volleyiq.exception.InvalidStateException;
 import bg.tues.volleyiq.exception.NotFoundException;
 import bg.tues.volleyiq.model.Match;
 import bg.tues.volleyiq.model.MatchPlayer;
@@ -81,6 +83,48 @@ public class MatchService {
             sets.add(matchSetRepository.save(new MatchSet(match, setNumber)));
         }
         return MatchDetailsResponse.from(match, roster, sets);
+    }
+
+    /**
+     * Adds the next set. Sets are never deleted, so the next number is the current count + 1.
+     *
+     * @throws NotFoundException     if the match does not exist
+     * @throws InvalidStateException if the match is finalized or already has the maximum number of sets
+     */
+    @Transactional
+    public MatchSetResponse addSet(Long matchId) {
+        Match match = findMatch(matchId);
+        match.ensureSetsCanBeAdded();
+        long setCount = matchSetRepository.countByMatchId(matchId);
+        if (setCount >= MatchSet.MAX_SETS_PER_MATCH) {
+            throw new InvalidStateException("Мачът вече има %d гейма.".formatted(setCount));
+        }
+        MatchSet set = matchSetRepository.save(new MatchSet(match, (int) setCount + 1));
+        return MatchSetResponse.from(set);
+    }
+
+    /**
+     * {@code DRAFT -> ACTIVE}. The new status is saved when the transaction commits (JPA dirty checking).
+     *
+     * @throws InvalidStateException if the match is not a draft
+     */
+    @Transactional
+    public MatchDetailsResponse startAnalysis(Long matchId) {
+        Match match = findMatch(matchId);
+        match.startAnalysis();
+        return toDetails(match);
+    }
+
+    /**
+     * {@code ACTIVE -> FINALIZED}.
+     *
+     * @throws InvalidStateException if the match is not active
+     */
+    @Transactional
+    public MatchDetailsResponse finalizeAnalysis(Long matchId) {
+        Match match = findMatch(matchId);
+        match.finalizeAnalysis();
+        return toDetails(match);
     }
 
     /** Each player keeps the team they play for now, and must play for one of the two teams. */

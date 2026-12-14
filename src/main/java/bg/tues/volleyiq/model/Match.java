@@ -72,6 +72,16 @@ public class Match {
         status = MatchStatus.FINALIZED;
     }
 
+    /**
+     * Sets can be added while the match is set up and while it is analysed,
+     * because the number of sets is often clear only when watching the video.
+     */
+    public void ensureSetsCanBeAdded() {
+        if (status == MatchStatus.FINALIZED) {
+            throw new InvalidStateException("Мачът е приключен и не може да се добавят геймове.");
+        }
+    }
+
     private void requireStatus(MatchStatus required, String message) {
         if (status != required) {
             throw new InvalidStateException("%s, а мачът е %s.".formatted(message, status));

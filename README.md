@@ -228,9 +228,9 @@ erDiagram
 | `GET` / `POST` | `/api/players` | Списък (филтър по `teamId`) / създаване на играч | ✓ |
 | `GET` / `POST` | `/api/matches` | Списък / създаване на мач със състав | ✓ |
 | `GET` | `/api/matches/{id}` | Мач, състав и геймове | ✓ |
-| `POST` | `/api/matches/{id}/sets` | Добавяне на гейм | |
-| `POST` | `/api/matches/{id}/start` | `DRAFT` → `ACTIVE` | |
-| `POST` | `/api/matches/{id}/finalize` | `ACTIVE` → `FINALIZED` | |
+| `POST` | `/api/matches/{id}/sets` | Добавяне на следващия гейм (до 5; не и в приключен мач) | ✓ |
+| `POST` | `/api/matches/{id}/start` | `DRAFT` → `ACTIVE` | ✓ |
+| `POST` | `/api/matches/{id}/finalize` | `ACTIVE` → `FINALIZED` | ✓ |
 | `GET` / `POST` | `/api/matches/{id}/actions` | История / запис на действие | |
 | `POST` | `/api/matches/{id}/undo` | Отмяна на последното активно действие | |
 | `GET` | `/api/matches/{id}/statistics` | Отчет, по избор филтриран по `matchPlayerId` / `setId` | |
@@ -339,9 +339,10 @@ mvnw.cmd test      # Windows
 | `ApiExceptionHandlerTest` | Еднакъв JSON за грешка при `400`, `404`, `405`, `409` и `500`, без stack trace и без вътрешни детайли |
 | `PlayerControllerTest` | `GET` / `POST /api/players`: филтър по отбор, `201`, `400` при липсващо име или отбор, непозната позиция и нечислов `teamId`, `404` за несъществуващ отбор |
 | `TeamPlayerApiIntegrationTest` | От HTTP до PostgreSQL: отбори и играчи се създават през API-то, филтърът по отбор връща само неговите играчи, несъществуващ отбор дава `404` |
-| `MatchTest` | Всички преходи на състоянието: `DRAFT` → `ACTIVE` → `FINALIZED`; недопустим преход се отхвърля и състоянието не се променя. Без Spring и без база |
+| `MatchTest` | Всички преходи на състоянието: `DRAFT` → `ACTIVE` → `FINALIZED`; недопустим преход се отхвърля и състоянието не се променя; гейм се добавя само в неприключен мач. Без Spring и без база |
 | `MatchControllerTest` | `GET` / `POST /api/matches` и `GET /api/matches/{id}`: `201`, `404`, `400` при липсващи полета, над 5 гейма, номер извън 1–99, невалидна дата, нарушено домейн правило и нечислово ID |
 | `MatchApiIntegrationTest` | От HTTP до PostgreSQL: създаденият мач се чете обратно със състава и геймовете; еднакви отбори дават `400`, несъществуващ мач `404` |
+| `MatchLifecycleApiIntegrationTest` | Всеки разрешен и забранен преход през HTTP (`200` / `409`), запазен в базата; добавяне на гейм в `DRAFT` и `ACTIVE`, `409` в приключен мач и за шести гейм, `404` за несъществуващ мач |
 | `MatchServiceTest` | Създаване на мач със състав и геймове; отказ при еднакви отбори, несъществуващ отбор или играч, играч извън двата отбора, повторен играч и повторен номер в един отбор. Mockito, без база |
 | `MatchServiceIntegrationTest` | Мачът, съставът и геймовете се записват заедно; при невалиден състав в базата не остава нищо (rollback), дори след вече записани редове |
 | `MatchRepositoryTest` | Мач се записва и чете; базата отхвърля мач на отбор срещу себе си и непознато състояние |

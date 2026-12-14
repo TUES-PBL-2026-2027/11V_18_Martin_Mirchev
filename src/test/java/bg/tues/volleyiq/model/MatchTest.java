@@ -70,6 +70,19 @@ class MatchTest {
         assertThat(match.getStatus()).isEqualTo(MatchStatus.FINALIZED);
     }
 
+    @Test
+    void setsCanBeAddedToDraftAndActiveMatch() {
+        newMatch().ensureSetsCanBeAdded();
+        activeMatch().ensureSetsCanBeAdded();
+    }
+
+    @Test
+    void setsCannotBeAddedToFinalizedMatch() {
+        assertThatThrownBy(finalizedMatch()::ensureSetsCanBeAdded)
+                .isInstanceOf(InvalidStateException.class)
+                .hasMessage("Мачът е приключен и не може да се добавят геймове.");
+    }
+
     private static Match newMatch() {
         return new Match(new Team("Volley Sofia"), new Team("Volley Plovdiv"), LocalDate.of(2026, 12, 12), null);
     }

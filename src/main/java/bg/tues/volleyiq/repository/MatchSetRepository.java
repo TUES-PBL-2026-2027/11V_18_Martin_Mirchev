@@ -8,4 +8,6 @@ import java.util.List;
 public interface MatchSetRepository extends JpaRepository<MatchSet, Long> {
 
     List<MatchSet> findByMatchIdOrderBySetNumberAsc(Long matchId);
+
+    long countByMatchId(Long matchId);
 }
