@@ -1,5 +1,7 @@
 # VolleyIQ
 
+[![CI](https://github.com/TUES-PBL-2026-2027/11V_18_Martin_Mirchev/actions/workflows/ci.yml/badge.svg)](https://github.com/TUES-PBL-2026-2027/11V_18_Martin_Mirchev/actions/workflows/ci.yml)
+
 **Уеб система за анализ на заснети волейболни мачове: маркиране на действия върху видеото, корекция на грешки и надеждна статистика за играчите.**
 
 > **Статус:** начало на разработката. Скелетът на приложението (Spring Boot + PostgreSQL) работи; функционалностите предстоят. Описаните API, модел на данните и шаблони са целевият дизайн, а реализираните части са отбелязани в [Плана](#план).
@@ -328,6 +330,8 @@ mvnw.cmd test      # Windows
 ```
 
 Тестовете изискват работещ Docker: integration тестовете стартират временна PostgreSQL база чрез Testcontainers, без да докосват базата за разработка.
+
+GitHub Actions пуска същите тестове при всеки push и pull request ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). Провален тест прави проверката червена, а отчетите на тестовете се качват като artifact.
 
 | Тест | Какво проверява |
 |---|---|

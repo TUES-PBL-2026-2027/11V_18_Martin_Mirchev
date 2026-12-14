@@ -852,7 +852,7 @@ volumes:
 
 ### 16.3 CI/CD pipeline
 
-Pipeline-ът е в GitHub Actions, където е и хранилището.
+Pipeline-ът е в GitHub Actions, където е и хранилището: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). Засега има първия ред от таблицата; deployment-ът се добавя в етап 7.
 
 | Кога | Стъпки |
 |---|---|
