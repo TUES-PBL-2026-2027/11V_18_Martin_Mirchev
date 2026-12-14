@@ -83,25 +83,26 @@ flowchart LR
 | **Maven (wrapper)** | Build, зависимости, тестове |
 | **JUnit 5, Mockito, Testcontainers** | Unit и integration тестове; временна PostgreSQL в Docker за тестовете |
 | **Flyway** *(по избор)* | Версионирани миграции на базата, след като схемата се стабилизира |
-| **Docker / Docker Compose** | Възпроизводимо разгръщане на приложението и базата |
-| **Linux VM** | Среда за deployment в частта по виртуализация |
+| **Docker / Docker Compose** | Два контейнера (приложение и база); Compose за локална разработка |
+| **Kubernetes (minikube)** | Разгръщане на двата контейнера в клъстер |
+| **GitHub Actions** | CI/CD pipeline: тестове при всеки push, Docker image и deployment |
 
 ## Архитектура
 
-VolleyIQ е **многослоен монолит**: един Spring Boot процес, който сервира и статичния frontend, плюс база данни PostgreSQL. Системата работи в два Docker контейнера на Linux виртуална машина.
+VolleyIQ е **многослоен монолит**: един Spring Boot процес, който сервира и статичния frontend, плюс база данни PostgreSQL. Системата работи в два контейнера, приложение и база: локално с Docker Compose, а при deployment в Kubernetes клъстер.
 
 ```mermaid
 flowchart TD
     U["Анализатор в браузъра"] -->|"HTTP / REST / JSON"| P
     L["Локален видеофайл"] --> U
-    subgraph VM["Linux VM / Docker Compose"]
+    subgraph K8S["Kubernetes клъстер (локално: Docker Compose)"]
         subgraph APP["Spring Boot контейнер"]
             P["Presentation<br/>Controllers, DTOs, статичен HTML/CSS/JS"]
             P --> B["Business<br/>Services, домейн модел, шаблони"]
             B --> R["Data access<br/>Spring Data JPA repositories"]
         end
-        R -->|"JDBC, частна мрежа"| DB[("PostgreSQL контейнер")]
-        DB --> V[("Постоянен volume")]
+        R -->|"JDBC, вътрешна мрежа"| DB[("PostgreSQL контейнер")]
+        DB --> V[("Постоянен том")]
     end
 ```
 
@@ -242,8 +243,11 @@ erDiagram
 
 ```text
 ├── README.md
+├── .github/workflows/    # CI/CD pipeline
 ├── docs/
-│   └── PROJECT_DESCRIPTION.md
+│   ├── PROJECT_DESCRIPTION.md
+│   └── PLAN.md
+├── k8s/                  # Kubernetes манифести
 ├── src/
 │   ├── main/
 │   │   ├── java/bg/tues/volleyiq/
@@ -294,7 +298,7 @@ curl http://localhost:8080/api/health    # {"status":"UP"}
 - Портът на базата е 5433, за да не се конфликтира с друг PostgreSQL на 5432. Може да се смени чрез `DB_PORT` в `.env`.
 - Приложението и Docker Compose четат паролата от един и същ `.env` файл.
 
-### Пълно разгръщане в Docker *(планирано)*
+### Разгръщане в контейнери *(планирано)*
 
 В етапа за deployment приложението също ще работи в контейнер:
 
@@ -302,6 +306,8 @@ curl http://localhost:8080/api/health    # {"status":"UP"}
 docker compose up --build -d      # приложението и PostgreSQL
 docker compose logs -f app        # логове на приложението
 ```
+
+След това двата контейнера се разгръщат в Kubernetes клъстер (minikube) с манифестите в `k8s/`. GitHub Actions пуска тестовете при всеки push, а при push в `main` build-ва image и го разгръща ([описание](docs/PROJECT_DESCRIPTION.md#16-docker-kubernetes-и-deployment)).
 
 ## Тестове
 
@@ -332,7 +338,7 @@ mvnw.cmd test      # Windows
 - [ ] **US-03:** Undo чрез шаблона Command, работещо и след рестарт
 - [ ] **US-04:** статистика по играч, гейм и мач чрез шаблона Strategy
 - [ ] **Стабилизация:** тестове, обработка на грешки, документация
-- [ ] **Deployment:** Dockerfile, Compose (app + db), Linux VM, backup / restore
+- [ ] **Deployment:** Dockerfile, Compose (app + db), Kubernetes, CI/CD pipeline, backup / restore
 - [ ] *По избор:* зони на атаката (US-05), CSV експорт, клавишни комбинации
 
 Етапите са разделени на конкретни задачи с условие „Готово, когато“ в [docs/PLAN.md](docs/PLAN.md).

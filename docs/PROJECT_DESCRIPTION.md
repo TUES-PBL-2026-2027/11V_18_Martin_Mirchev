@@ -21,7 +21,7 @@
 13. [REST API](#13-rest-api)
 14. [Frontend и видео](#14-frontend-и-видео)
 15. [Тестване](#15-тестване)
-16. [Docker, Linux и deployment](#16-docker-linux-и-deployment)
+16. [Docker, Kubernetes и deployment](#16-docker-kubernetes-и-deployment)
 17. [Методология и организация](#17-методология-и-организация)
 18. [Покритие на предметите](#18-покритие-на-предметите)
 19. [Рискове и отворени въпроси](#19-рискове-и-отворени-въпроси)
@@ -167,7 +167,7 @@ flowchart TD
 | Един анализатор, частен достъп | Акаунти, отборни роли, многопотребителски live анализ |
 | Данните се пазят след рестарт | Мобилно приложение, синхронизация, offline PWA |
 
-CSV експорт и клавишни комбинации ще бъдат приоритизирани след тест с реалния Excel процес. Не се включват AI, Kubernetes, микросървиси и frontend frameworks.
+CSV експорт и клавишни комбинации ще бъдат приоритизирани след тест с реалния Excel процес. Не се включват AI, микросървиси и frontend frameworks. Kubernetes се използва само за разгръщане на двата контейнера (изискване по ВОТ); архитектурата остава монолит.
 
 ## 6. Нефункционални изисквания
 
@@ -192,8 +192,9 @@ CSV експорт и клавишни комбинации ще бъдат пр
 | **HTML, CSS, JavaScript** | Статичен frontend с HTML5 video и Fetch API, без framework |
 | **Maven / Maven Wrapper** | Build, зависимости, тестове |
 | **JUnit 5, Mockito** | Unit и integration тестове |
-| **Docker / Docker Compose** | Възпроизводимо разгръщане на backend и база |
-| **Linux VM** | Виртуализация и среда за deployment |
+| **Docker / Docker Compose** | Два контейнера (приложение и база); Compose за локална разработка |
+| **Kubernetes (minikube)** | Разгръщане на двата контейнера в клъстер: Deployment, StatefulSet, Service, Secret, PersistentVolumeClaim |
+| **GitHub Actions** | CI/CD pipeline: тестове при всеки push, Docker image и deployment |
 | **Git / GitHub** | Версионен контрол и документация |
 | **Flyway** *(по избор)* | Версионирани миграции, когато схемата се стабилизира |
 
@@ -211,14 +212,14 @@ CSV експорт и клавишни комбинации ще бъдат пр
 flowchart TD
     U["Анализатор в браузъра"] -->|"HTTP / REST / JSON"| P
     L["Локален видеофайл"] --> U
-    subgraph VM["Linux VM / Docker Compose"]
+    subgraph K8S["Kubernetes клъстер (локално: Docker Compose)"]
         subgraph APP["Spring Boot контейнер"]
             P["Presentation<br/>Controllers, DTOs, статичен HTML/CSS/JS"]
             P --> B["Business<br/>Services, домейн модел, шаблони"]
             B --> R["Data access<br/>Spring Data JPA repositories"]
         end
-        R -->|"JDBC, частна мрежа"| DB[("PostgreSQL контейнер")]
-        DB --> V[("Постоянен volume")]
+        R -->|"JDBC, вътрешна мрежа"| DB[("PostgreSQL контейнер")]
+        DB --> V[("Постоянен том")]
     end
 ```
 
@@ -761,18 +762,39 @@ function jumpToAction(action) {
 
 Кратък откъс от мач се обработва по едни и същи категории в Excel и във VolleyIQ. Сравняват се броячите, процентите и времето за анализ. Проверява се и дали навигацията чрез времеви маркери е реално полезна, както и дали след рестарт и повторен избор на файла отчетът е същият.
 
-## 16. Docker, Linux и deployment
+## 16. Docker, Kubernetes и deployment
+
+Изискванията по ВОТ: приложението и базата в отделни контейнери, разгърнати в Kubernetes клъстер, плюс CI/CD pipeline. Монолитът дава точно два контейнера: `app` и `db`.
 
 ### 16.1 Модел на разгръщане
 
-| Компонент | Описание |
-|---|---|
-| `app` | Spring Boot JAR; сервира REST API и статичния frontend |
-| `db` | PostgreSQL в частна Compose мрежа, без публичен порт |
-| `pgdata` | Named volume за постоянните данни |
-| `DB_PASSWORD` | Тайна в локален `.env`, който не се commit-ва |
+Docker image е пакет от приложението и runtime-а; container е стартирана инстанция. Контейнерите споделят ядрото на хоста, а виртуалната машина има собствено. Kubernetes управлява контейнерите в клъстер: създава ги отново при срив и им дава стабилни мрежови имена и постоянно хранилище.
 
-Docker image е пакет от приложението и runtime-а; container е стартирана инстанция. Linux VM е отделна виртуална машина с гост OS. Контейнерите споделят ядрото на хоста, а VM има собствено.
+| Обект в Kubernetes | Съдържание |
+|---|---|
+| Deployment `app` | Spring Boot контейнерът (REST API и статичният frontend); readiness и liveness проверки през `/api/health` |
+| StatefulSet `db` | PostgreSQL 17 с PersistentVolumeClaim за данните |
+| Service `app`, `db` | Стабилни имена в клъстера; `db` е достъпна само отвътре, `app` през `kubectl port-forward` |
+| ConfigMap | Несекретни настройки, например адресът на базата |
+| Secret | Паролата на базата; създава се от локалния `.env` и не се commit-ва |
+
+Манифестите са в `k8s/` и се прилагат с `kubectl apply -k k8s/`. Локалният клъстер е minikube; ако преподавателят посочи друг клъстер, манифестите остават същите.
+
+```mermaid
+flowchart LR
+    U["Браузър"] -->|"kubectl port-forward"| SA["Service app"]
+    subgraph K8S["Kubernetes клъстер"]
+        SA --> A["Pod app<br/>Spring Boot"]
+        A -->|"JDBC"| SD["Service db"]
+        SD --> D["Pod db<br/>PostgreSQL 17"]
+        D --> PVC[("PersistentVolumeClaim")]
+        CM["ConfigMap"] -.-> A
+        S["Secret"] -.-> A
+        S -.-> D
+    end
+```
+
+За локална разработка същите два контейнера се пускат с Docker Compose:
 
 ```yaml
 services:
@@ -808,12 +830,28 @@ volumes:
 
 ### 16.2 Сигурност и резервни копия
 
-- При частна Linux VM достъпът е през SSH tunnel към localhost на машината.
+- Приложението не е публично: достъпът е през `kubectl port-forward` или през Compose на `127.0.0.1`.
 - Публично приложение би изисквало HTTPS, автентикация и авторизация; това не е част от MVP.
-- Паролите са извън Git.
-- Резервни копия с `pg_dump` и проверено възстановяване с `pg_restore`. Volume-ът сам по себе си не е backup.
+- Паролите са извън Git: локално в `.env`, в клъстера в Secret, в pipeline-а в GitHub Secrets.
+- Резервни копия с `pg_dump` (в клъстера през `kubectl exec`) и проверено възстановяване с `pg_restore`. Постоянният том сам по себе си не е backup.
 - Видеофайлове не се качват в Git или Docker image.
 - Записи с непълнолетни се използват само с необходимите разрешения; демонстрационните данни са измислени или анонимизирани.
+
+### 16.3 CI/CD pipeline
+
+Pipeline-ът е в GitHub Actions, където е и хранилището.
+
+| Кога | Стъпки |
+|---|---|
+| Всеки push и pull request | JDK 25 и `./mvnw test`; Testcontainers пуска временна PostgreSQL на runner-а |
+| Push в `main` | Docker image с tag по commit → registry (напр. GitHub Container Registry) → deployment в клъстер → проверка на `/api/health` |
+
+```mermaid
+flowchart LR
+    P["git push"] --> T["Build и тестове"] --> I["Docker image"] --> R["Registry"] --> K["Kubernetes клъстер"] --> H["Проверка на /api/health"]
+```
+
+Тестовете се пускат от първия ден, за да няма commit, който ги чупи незабелязано. Подробностите за registry-то и клъстера, в който pipeline-ът разгръща, предстоят от преподавателя.
 
 ## 17. Методология и организация
 
@@ -851,7 +889,7 @@ volumes:
 | 4. Undo | Command, история в PostgreSQL | US-03 работи след рестарт |
 | 5. Отчети | Strategy, формули, филтри | US-04, съвпадение с Excel |
 | 6. Стабилизация | Unit и integration тестове, грешки, README | Чисто клониране и работещо демо |
-| 7. ВОТ | Dockerfile, Compose, Linux VM, backup | Две услуги, запазени данни, документиран deployment |
+| 7. ВОТ | Dockerfile, Compose, Kubernetes, CI/CD pipeline, backup | Два контейнера в клъстер, запазени данни, автоматичен pipeline, документиран deployment |
 | 8. По избор | US-05, CSV, UX подобрения | Не нарушава MVP |
 
 ## 18. Покритие на предметите
@@ -861,7 +899,7 @@ volumes:
 | **Разработка на софтуер** | Спецификация, user stories, Git, Kanban, REST, архитектура, тестове |
 | **ООП** | Java домейн модел, интерфейси, капсулация, полиморфизъм, SOLID, два design patterns |
 | **Бази данни** | PostgreSQL, ER модел, нормализация, релации, ограничения, транзакции, ORM, заявки |
-| **ВОТ** | Docker, Compose мрежа, volume, Linux VM, конфигурация, backup |
+| **ВОТ** | Docker контейнери, Compose, Kubernetes клъстер (Deployment, StatefulSet, Service, Secret, PVC), CI/CD pipeline, backup |
 
 | Критерий за оценяване | Точки | Как VolleyIQ планира да го покрие |
 |---|---:|---|
@@ -879,7 +917,9 @@ volumes:
 |---|---|
 | Какви колони, категории и формули има реалната Excel таблица? | Решено: сверени са, виж [11.2](#112-типове-действия-и-резултати) и [11.3](#113-формули) |
 | Един или няколко видеофайла за мач? Какви формати? | Тест с реални записи в браузъра; при нужда модел за видео сегменти |
-| Какво точно се очаква по ВОТ? | Уточнение с преподавателя за VM, облак, мрежи и deployment |
+| Какво точно се очаква по ВОТ? | Решено: два контейнера (приложение и база), Kubernetes клъстер и CI/CD pipeline ([16](#16-docker-kubernetes-и-deployment)) |
+| Подробности за pipeline-а: registry и къде се разгръща | Предстоят указания от преподавателя. Дотогава pipeline-ът build-ва и тества |
+| Неопитност с Kubernetes | Минимален набор обекти, първо в локален minikube; CI се пуска рано, за да се открият проблемите навреме |
 | Неопитност със Spring Boot | Минимален работещ вертикален сценарий преди цялостното изграждане |
 | Ръчното маркиране може да е по-бавно от Excel | Измерване на реалния процес; UX подобрения и клавишни комбинации след основата |
 | Загуба на данни в базата | Named volume плюс тестван backup и restore |
