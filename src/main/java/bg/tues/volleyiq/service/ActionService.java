@@ -1,0 +1,114 @@
+package bg.tues.volleyiq.service;
+
+import bg.tues.volleyiq.dto.ActionRequest;
+import bg.tues.volleyiq.dto.ActionResponse;
+import bg.tues.volleyiq.exception.BusinessRuleException;
+import bg.tues.volleyiq.exception.InvalidStateException;
+import bg.tues.volleyiq.exception.NotFoundException;
+import bg.tues.volleyiq.model.Action;
+import bg.tues.volleyiq.model.ActionType;
+import bg.tues.volleyiq.model.Match;
+import bg.tues.volleyiq.model.MatchPlayer;
+import bg.tues.volleyiq.model.MatchSet;
+import bg.tues.volleyiq.model.Team;
+import bg.tues.volleyiq.repository.ActionRepository;
+import bg.tues.volleyiq.repository.MatchPlayerRepository;
+import bg.tues.volleyiq.repository.MatchRepository;
+import bg.tues.volleyiq.repository.MatchSetRepository;
+import bg.tues.volleyiq.repository.TeamRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Recording actions of a match. The checks here are the rules between tables that foreign keys alone
+ * cannot guarantee: the set and the player must be from the same match as the action.
+ */
+@Service
+@Transactional(readOnly = true)
+public class ActionService {
+
+    private final ActionRepository actionRepository;
+    private final MatchRepository matchRepository;
+    private final MatchSetRepository matchSetRepository;
+    private final MatchPlayerRepository matchPlayerRepository;
+    private final TeamRepository teamRepository;
+
+    public ActionService(ActionRepository actionRepository, MatchRepository matchRepository,
+                         MatchSetRepository matchSetRepository, MatchPlayerRepository matchPlayerRepository,
+                         TeamRepository teamRepository) {
+        this.actionRepository = actionRepository;
+        this.matchRepository = matchRepository;
+        this.matchSetRepository = matchSetRepository;
+        this.matchPlayerRepository = matchPlayerRepository;
+        this.teamRepository = teamRepository;
+    }
+
+    /**
+     * Records one action in an active match. The checks that need no database come first,
+     * then the set, then the player, or the team for an opponent error.
+     *
+     * @throws NotFoundException     if the match, the set, the player or the team does not exist
+     * @throws InvalidStateException if the match is not active
+     * @throws BusinessRuleException if the video time is negative, the result does not fit the type,
+     *                               the set or the player is from another match, or the player and team
+     *                               do not fit the type
+     */
+    @Transactional
+    public ActionResponse record(Long matchId, ActionRequest request) {
+        Match match = matchRepository.findById(matchId).orElseThrow(() -> new NotFoundException("Мач", matchId));
+        match.ensureActionsCanBeRecorded();
+        if (request.videoTimeMs() < 0) {
+            throw new BusinessRuleException("Времето във видеото не може да е отрицателно.");
+        }
+        if (!request.type().allows(request.outcome())) {
+            throw new BusinessRuleException("Резултат %s не е допустим за действие %s."
+                    .formatted(request.outcome(), request.type()));
+        }
+        MatchSet set = findSetOf(match, request.setId());
+        Action action = request.type() == ActionType.OPPONENT_ERROR
+                ? opponentError(match, set, request)
+                : byPlayer(match, set, request);
+        return ActionResponse.from(actionRepository.save(action));
+    }
+
+    /** An opponent error has no player; it belongs to the team in the match that won the point. */
+    private Action opponentError(Match match, MatchSet set, ActionRequest request) {
+        if (request.matchPlayerId() != null) {
+            throw new BusinessRuleException("Грешката на противника се записва без играч.");
+        }
+        if (request.teamId() == null) {
+            throw new BusinessRuleException("При грешка на противника е нужен отборът, който печели точката.");
+        }
+        Team team = teamRepository.findById(request.teamId())
+                .orElseThrow(() -> new NotFoundException("Отбор", request.teamId()));
+        if (!match.involves(team)) {
+            throw new BusinessRuleException("Отбор %s не играе в този мач.".formatted(team.getName()));
+        }
+        return Action.opponentError(set, team, request.videoTimeMs());
+    }
+
+    /** Every other action has a player from the roster of this match, and no team. */
+    private Action byPlayer(Match match, MatchSet set, ActionRequest request) {
+        if (request.teamId() != null) {
+            throw new BusinessRuleException("Отбор се посочва само при грешка на противника.");
+        }
+        if (request.matchPlayerId() == null) {
+            throw new BusinessRuleException("Действие %s трябва да има играч.".formatted(request.type()));
+        }
+        MatchPlayer player = matchPlayerRepository.findById(request.matchPlayerId())
+                .orElseThrow(() -> new NotFoundException("Участник", request.matchPlayerId()));
+        if (!player.getMatch().getId().equals(match.getId())) {
+            throw new BusinessRuleException(
+                    "Участник с ID %d не е от състава на този мач.".formatted(request.matchPlayerId()));
+        }
+        return Action.byPlayer(set, player, request.type(), request.outcome(), request.videoTimeMs());
+    }
+
+    private MatchSet findSetOf(Match match, Long setId) {
+        MatchSet set = matchSetRepository.findById(setId).orElseThrow(() -> new NotFoundException("Гейм", setId));
+        if (!set.getMatch().getId().equals(match.getId())) {
+            throw new BusinessRuleException("Гейм с ID %d не е от този мач.".formatted(setId));
+        }
+        return set;
+    }
+}

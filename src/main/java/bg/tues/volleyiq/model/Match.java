@@ -82,6 +82,11 @@ public class Match {
         }
     }
 
+    /** Actions are recorded only while the match is analysed: not while it is set up and not after it is finalized. */
+    public void ensureActionsCanBeRecorded() {
+        requireStatus(MatchStatus.ACTIVE, "Действия се записват само в мач в състояние ACTIVE");
+    }
+
     private void requireStatus(MatchStatus required, String message) {
         if (status != required) {
             throw new InvalidStateException("%s, а мачът е %s.".formatted(message, status));

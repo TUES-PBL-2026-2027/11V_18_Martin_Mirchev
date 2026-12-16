@@ -83,6 +83,25 @@ class MatchTest {
                 .hasMessage("Мачът е приключен и не може да се добавят геймове.");
     }
 
+    @Test
+    void actionsCanBeRecordedInActiveMatch() {
+        activeMatch().ensureActionsCanBeRecorded();
+    }
+
+    @Test
+    void actionsCannotBeRecordedInDraftMatch() {
+        assertThatThrownBy(newMatch()::ensureActionsCanBeRecorded)
+                .isInstanceOf(InvalidStateException.class)
+                .hasMessage("Действия се записват само в мач в състояние ACTIVE, а мачът е DRAFT.");
+    }
+
+    @Test
+    void actionsCannotBeRecordedInFinalizedMatch() {
+        assertThatThrownBy(finalizedMatch()::ensureActionsCanBeRecorded)
+                .isInstanceOf(InvalidStateException.class)
+                .hasMessage("Действия се записват само в мач в състояние ACTIVE, а мачът е FINALIZED.");
+    }
+
     private static Match newMatch() {
         return new Match(new Team("Volley Sofia"), new Team("Volley Plovdiv"), LocalDate.of(2026, 12, 12), null);
     }

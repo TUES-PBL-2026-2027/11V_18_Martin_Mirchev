@@ -594,6 +594,7 @@ JSON се обменя през HTTP между статичния frontend и b
   "id": 104,
   "setId": 12,
   "matchPlayerId": 37,
+  "teamId": null,
   "type": "ATTACK",
   "outcome": "POINT",
   "videoTimeMs": 872000,
