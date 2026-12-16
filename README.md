@@ -372,7 +372,7 @@ GitHub Actions пуска същите тестове при всеки push и 
 - [ ] **US-03:** Undo чрез шаблона Command, работещо и след рестарт
 - [ ] **US-04:** статистика по играч, гейм и мач чрез шаблона Strategy
 - [ ] **Стабилизация:** тестове, обработка на грешки, документация
-- [ ] **Deployment:** Dockerfile, Compose (app + db), Kubernetes, CI/CD pipeline, backup / restore
+- [ ] **Deployment:** Dockerfile, Compose (app + db), Kubernetes, CI/CD pipeline
 - [ ] *По избор:* зони на атаката (US-05), CSV експорт, клавишни комбинации
 
 Етапите са разделени на конкретни задачи с условие „Готово, когато“ в [docs/PLAN.md](docs/PLAN.md).

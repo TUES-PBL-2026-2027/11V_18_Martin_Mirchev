@@ -193,7 +193,7 @@ CSV експорт и клавишни комбинации ще бъдат пр
 | **Maven / Maven Wrapper** | Build, зависимости, тестове |
 | **JUnit 5, Mockito** | Unit и integration тестове |
 | **Docker / Docker Compose** | Два контейнера (приложение и база); Compose за локална разработка |
-| **Kubernetes (minikube)** | Разгръщане на двата контейнера в клъстер: Deployment, StatefulSet, Service, Secret, PersistentVolumeClaim |
+| **Kubernetes (minikube)** | Разгръщане на двата контейнера в клъстер: Deployment, StatefulSet, Service, ConfigMap, Secret, PersistentVolume и PersistentVolumeClaim |
 | **GitHub Actions** | CI/CD pipeline: тестове при всеки push, Docker image и deployment |
 | **Git / GitHub** | Версионен контрол и документация |
 | **Flyway** *(по избор)* | Версионирани миграции, когато схемата се стабилизира |
@@ -778,7 +778,21 @@ function jumpToAction(action) {
 
 ## 16. Docker, Kubernetes и deployment
 
-Изискванията по ВОТ: приложението и базата в отделни контейнери, разгърнати в Kubernetes клъстер, плюс CI/CD pipeline. Монолитът дава точно два контейнера: `app` и `db`.
+Изискванията по ВОТ са в документа „Изисквания и критерии за оценка на проект по ВОТ“: Docker (25 т.), Kubernetes (25 т.), CI/CD (25 т.) и защита на живо (25 т.). Проектът се зачита с поне 50 точки и поне 30% от всеки от трите технически компонента; без някой от тях не се допуска до оценка.
+
+Монолитът дава два контейнера: `app` и `db`. Frontend-ът е статични файлове, които Spring Boot сервира, затова е в същия image като backend-а и има един собствен Dockerfile. Базата използва официалния image `postgres:17`.
+
+| Изискване | Как се изпълнява | Задача в [плана](PLAN.md) |
+|---|---|---|
+| Отделни контейнери, официален image за базата | `app` от собствения Dockerfile, `db` от `postgres:17` | 7.2, 7.3 |
+| Dockerfile: multi-stage, `.dockerignore`, без root (бонус) | Build с Maven Wrapper, run само с JRE 25, потребител без root права | 7.2 |
+| Compose с мрежа и volume | `compose.yaml` със собствена мрежа и named volume за базата | 7.3 |
+| Workloads | Deployment `app`, StatefulSet `db` | 7.4 |
+| Networking | Service `db` от тип ClusterIP, Service `app` от тип NodePort | 7.4 |
+| ConfigMap и Secret, без пароли в кода и манифестите | Адресът на базата в ConfigMap, паролата в Secret, създаден от `.env` | 7.4 |
+| PV и PVC | PersistentVolume и PersistentVolumeClaim за данните на базата | 7.4, 7.5 |
+| Pipeline: Build & Test, Containerize & Push, Deploy to K8s | GitHub Actions: тестове, image с tag по commit SHA в GitHub Container Registry, deploy от self-hosted runner | 7.1, 7.6 |
+| Демо на защитата | Промяна → push → pipeline → rolling update → `kubectl` → изтриване на pod-а на базата | 7.7 |
 
 ### 16.1 Модел на разгръщане
 
@@ -786,29 +800,31 @@ Docker image е пакет от приложението и runtime-а; containe
 
 | Обект в Kubernetes | Съдържание |
 |---|---|
-| Deployment `app` | Spring Boot контейнерът (REST API и статичният frontend); readiness и liveness проверки през `/api/health` |
-| StatefulSet `db` | PostgreSQL 17 с PersistentVolumeClaim за данните |
-| Service `app`, `db` | Стабилни имена в клъстера; `db` е достъпна само отвътре, `app` през `kubectl port-forward` |
+| Deployment `app` | Spring Boot контейнерът (REST API и статичният frontend); стратегия RollingUpdate; readiness и liveness проверки през `/api/health` |
+| StatefulSet `db` | PostgreSQL 17 от официалния image |
+| PersistentVolume и PersistentVolumeClaim | Данните на базата; остават, когато pod-ът на базата бъде изтрит и създаден отново |
+| Service `db` (ClusterIP) | Стабилно име на базата, достъпно само вътре в клъстера |
+| Service `app` (NodePort) | Достъп до приложението отвън на клъстера; в minikube през `minikube service` |
 | ConfigMap | Несекретни настройки, например адресът на базата |
 | Secret | Паролата на базата; създава се от локалния `.env` и не се commit-ва |
 
-Манифестите са в `k8s/` и се прилагат с `kubectl apply -k k8s/`. Локалният клъстер е minikube; ако преподавателят посочи друг клъстер, манифестите остават същите.
+Манифестите са в `k8s/` и се прилагат с `kubectl apply -k k8s/`. Локалният клъстер е minikube; изискванията допускат и Kind, K3d или Kubernetes в Docker Desktop, а манифестите остават същите.
 
 ```mermaid
 flowchart LR
-    U["Браузър"] -->|"kubectl port-forward"| SA["Service app"]
+    U["Браузър"] -->|"NodePort"| SA["Service app"]
     subgraph K8S["Kubernetes клъстер"]
         SA --> A["Pod app<br/>Spring Boot"]
-        A -->|"JDBC"| SD["Service db"]
+        A -->|"JDBC"| SD["Service db<br/>ClusterIP"]
         SD --> D["Pod db<br/>PostgreSQL 17"]
-        D --> PVC[("PersistentVolumeClaim")]
+        D --> PVC[("PVC → PV")]
         CM["ConfigMap"] -.-> A
         S["Secret"] -.-> A
         S -.-> D
     end
 ```
 
-За локална разработка същите два контейнера се пускат с Docker Compose:
+За локална разработка същите два контейнера се пускат с Docker Compose, в собствена мрежа и с named volume за базата:
 
 ```yaml
 services:
@@ -823,6 +839,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    networks:
+      - backend
   db:
     image: postgres:17
     environment:
@@ -836,36 +854,50 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+    networks:
+      - backend
+networks:
+  backend:
 volumes:
   pgdata:
 ```
 
-Това е предварителен фрагмент; окончателната конфигурация ще бъде проверена при setup.
+Това е предварителен фрагмент; окончателната конфигурация е в `compose.yaml` след задача 7.3.
 
 ### 16.2 Сигурност и резервни копия
 
-- Приложението не е публично: достъпът е през `kubectl port-forward` или през Compose на `127.0.0.1`.
+- Приложението не е публично: достъпът е през NodePort на локалния клъстер или през Compose на `127.0.0.1`.
 - Публично приложение би изисквало HTTPS, автентикация и авторизация; това не е част от MVP.
-- Паролите са извън Git: локално в `.env`, в клъстера в Secret, в pipeline-а в GitHub Secrets.
-- Резервни копия с `pg_dump` (в клъстера през `kubectl exec`) и проверено възстановяване с `pg_restore`. Постоянният том сам по себе си не е backup.
+- Паролите са извън Git, кода и манифестите: локално в `.env`, в клъстера в Secret, в pipeline-а в GitHub Secrets.
+- Image-ът не съдържа `.env`, `.git` и сорс кода (`.dockerignore`, multi-stage) и не работи като root.
+- Self-hosted runner-ът е на компютъра на автора и изпълнява само deploy етапа при push в `main`. Хранилището е публично, затова pull request-ите никога не стигат до него, а workflow-ите от външни сътрудници изискват одобрение.
+- Постоянният том пази данните при рестарт на pod-а, но не е backup. Backup с `pg_dump` и проверено възстановяване не са в критериите по ВОТ и са по избор (задача 9.4 в [плана](PLAN.md)).
 - Видеофайлове не се качват в Git или Docker image.
 - Записи с непълнолетни се използват само с необходимите разрешения; демонстрационните данни са измислени или анонимизирани.
 
 ### 16.3 CI/CD pipeline
 
-Pipeline-ът е в GitHub Actions, където е и хранилището: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). Засега има първия ред от таблицата; deployment-ът се добавя в етап 7.
+Pipeline-ът е в GitHub Actions, където е и хранилището: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). Засега има първия ред от таблицата; другите два се добавят в задача 7.6.
 
-| Кога | Стъпки |
-|---|---|
-| Всеки push и pull request | JDK 25 и `./mvnw test`; Testcontainers пуска временна PostgreSQL на runner-а |
-| Push в `main` | Docker image с tag по commit → registry (напр. GitHub Container Registry) → deployment в клъстер → проверка на `/api/health` |
+| Кога | Етап | Стъпки | Runner |
+|---|---|---|---|
+| Всеки push и pull request | Build & Test | JDK 25 и `./mvnw test`; Testcontainers пуска временна PostgreSQL | GitHub-hosted |
+| Push в `main` | Containerize & Push | Docker image с tag по commit SHA → GitHub Container Registry | GitHub-hosted |
+| Push в `main` | Deploy to K8s | Новият tag в Deployment-а `app`, `kubectl rollout status`, проверка на `/api/health` | Self-hosted, на компютъра с локалния клъстер |
+
+Self-hosted runner е нужен, защото клъстерът е локален и GitHub-hosted runner-ите нямат достъп до него. Всеки етап започва само ако предишният е минал, така че image с провалени тестове не стига до клъстера. Image-ът в registry-то е публичен, за да го изтегля клъстерът без допълнителни credentials; в него няма пароли.
 
 ```mermaid
 flowchart LR
-    P["git push"] --> T["Build и тестове"] --> I["Docker image"] --> R["Registry"] --> K["Kubernetes клъстер"] --> H["Проверка на /api/health"]
+    P["git push"] --> T["Build и тестове"] --> I["Image с tag по SHA"] --> R["GitHub Container Registry"] --> K["Deploy от self-hosted runner"] --> H["Rolling update и проверка на /api/health"]
 ```
 
-Тестовете се пускат от първия ден, за да няма commit, който ги чупи незабелязано. Подробностите за registry-то и клъстера, в който pipeline-ът разгръща, предстоят от преподавателя.
+### 16.4 Демо на защитата по ВОТ
+
+1. Малка видима промяна (текст в интерфейса или отговор на API) и `git push`.
+2. Всички етапи на pipeline-а минават автоматично.
+3. Pod-ът на приложението се обновява с rolling update; показват се `kubectl get`, `describe` и `logs`, както и променливите на средата от ConfigMap и Secret.
+4. Pod-ът на базата се изтрива; Kubernetes го създава отново и записите са налични.
 
 ## 17. Методология и организация
 
@@ -903,7 +935,7 @@ flowchart LR
 | 4. Undo | Command, история в PostgreSQL | US-03 работи след рестарт |
 | 5. Отчети | Strategy, формули, филтри | US-04, съвпадение с Excel |
 | 6. Стабилизация | Unit и integration тестове, грешки, README | Чисто клониране и работещо демо |
-| 7. ВОТ | Dockerfile, Compose, Kubernetes, CI/CD pipeline, backup | Два контейнера в клъстер, запазени данни, автоматичен pipeline, документиран deployment |
+| 7. ВОТ | Dockerfile, Compose, Kubernetes, CI/CD pipeline | Два контейнера в клъстер, запазени данни, push стига сам до нов pod, документиран deployment |
 | 8. По избор | US-05, CSV, UX подобрения | Не нарушава MVP |
 
 ## 18. Покритие на предметите
@@ -913,7 +945,7 @@ flowchart LR
 | **Разработка на софтуер** | Спецификация, user stories, Git, Kanban, REST, архитектура, тестове |
 | **ООП** | Java домейн модел, интерфейси, капсулация, полиморфизъм, SOLID, два design patterns |
 | **Бази данни** | PostgreSQL, ER модел, нормализация, релации, ограничения, транзакции, ORM, заявки |
-| **ВОТ** | Docker контейнери, Compose, Kubernetes клъстер (Deployment, StatefulSet, Service, Secret, PVC), CI/CD pipeline, backup |
+| **ВОТ** | Docker (multi-stage Dockerfile, `.dockerignore`), Compose с мрежа и volume, Kubernetes (Deployment, StatefulSet, Service, ConfigMap, Secret, PV и PVC), CI/CD pipeline с build, push и deploy |
 
 | Критерий за оценяване | Точки | Как VolleyIQ планира да го покрие |
 |---|---:|---|
@@ -931,11 +963,12 @@ flowchart LR
 |---|---|
 | Какви колони, категории и формули има реалната Excel таблица? | Решено: сверени са, виж [11.2](#112-типове-действия-и-резултати) и [11.3](#113-формули) |
 | Един или няколко видеофайла за мач? Какви формати? | Тест с реални записи в браузъра; при нужда модел за видео сегменти |
-| Какво точно се очаква по ВОТ? | Решено: два контейнера (приложение и база), Kubernetes клъстер и CI/CD pipeline ([16](#16-docker-kubernetes-и-deployment)) |
-| Подробности за pipeline-а: registry и къде се разгръща | Предстоят указания от преподавателя. Дотогава pipeline-ът build-ва и тества |
+| Какво точно се очаква по ВОТ? | Решено: документът с изисквания и критерии е обобщен в [16](#16-docker-kubernetes-и-deployment) |
+| Подробности за pipeline-а: registry и къде се разгръща | Решено: GitHub Container Registry и self-hosted runner към локалния клъстер ([16.3](#163-cicd-pipeline)) |
+| Self-hosted runner на публично хранилище може да изпълни чужд код | Deploy етапът е само при push в `main`, pull request-ите не стигат до runner-а, workflow-ите от външни сътрудници изискват одобрение |
 | Неопитност с Kubernetes | Минимален набор обекти, първо в локален minikube; CI се пуска рано, за да се открият проблемите навреме |
 | Неопитност със Spring Boot | Минимален работещ вертикален сценарий преди цялостното изграждане |
 | Ръчното маркиране може да е по-бавно от Excel | Измерване на реалния процес; UX подобрения и клавишни комбинации след основата |
-| Загуба на данни в базата | Named volume плюс тестван backup и restore |
+| Загуба на данни в базата | Named volume в Compose, PV и PVC в клъстера; backup по избор |
 | Реални имена и видеа, включително на непълнолетни | Разрешение, минимални данни, частен достъп, анонимизирано демо |
 | Резултати за блокада и единици за времето | Решено: блокадата е в [11.2](#112-типове-действия-и-резултати), времето се пази в милисекунди ([10.1](#101-er-диаграма)) |
