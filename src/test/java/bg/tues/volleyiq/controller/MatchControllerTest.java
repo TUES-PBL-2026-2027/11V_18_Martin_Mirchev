@@ -127,6 +127,17 @@ class MatchControllerTest {
     }
 
     @Test
+    void rejectsFractionalJerseyNumberInsteadOfCuttingIt() throws Exception {
+        mockMvc.perform(post("/api/matches").contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_MATCH.replace("\"jerseyNumber\": 7", "\"jerseyNumber\": 7.5")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("Тялото на заявката не е валиден JSON или съдържа стойност от грешен тип."));
+
+        verify(matchService, never()).createMatch(any());
+    }
+
+    @Test
     void rejectsInvalidDate() throws Exception {
         mockMvc.perform(post("/api/matches").contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_MATCH.replace("2026-12-12", "12.12.2026")))

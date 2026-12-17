@@ -17,3 +17,8 @@ spring:
       # Will be replaced by versioned migrations and "validate" once the schema is stable.
       ddl-auto: update
     open-in-view: false
+
+  jackson:
+    deserialization:
+      # A number with a fraction (7.5) in a whole-number field is a 400 error, instead of being cut to 7 silently.
+      accept-float-as-int: false

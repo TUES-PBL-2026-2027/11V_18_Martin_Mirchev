@@ -19,8 +19,10 @@ import bg.tues.volleyiq.repository.TeamRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 /**
- * Recording actions of a match. The checks here are the rules between tables that foreign keys alone
+ * Recording and listing the actions of a match. The checks here are the rules between tables that foreign keys alone
  * cannot guarantee: the set and the player must be from the same match as the action.
  */
 @Service
@@ -41,6 +43,21 @@ public class ActionService {
         this.matchSetRepository = matchSetRepository;
         this.matchPlayerRepository = matchPlayerRepository;
         this.teamRepository = teamRepository;
+    }
+
+    /**
+     * The history of a match: its active (not undone) actions in the order they were entered.
+     * It can be read in any state, also after the match is finalized.
+     *
+     * @throws NotFoundException if the match does not exist
+     */
+    public List<ActionResponse> findActive(Long matchId) {
+        if (!matchRepository.existsById(matchId)) {
+            throw new NotFoundException("Мач", matchId);
+        }
+        return actionRepository.findByMatchSetMatchIdAndVoidedAtIsNullOrderByIdAsc(matchId).stream()
+                .map(ActionResponse::from)
+                .toList();
     }
 
     /**

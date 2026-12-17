@@ -28,6 +28,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static bg.tues.volleyiq.TestEntities.withId;
@@ -38,6 +39,7 @@ import static bg.tues.volleyiq.model.Outcome.ACE;
 import static bg.tues.volleyiq.model.Outcome.POINT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -236,6 +238,39 @@ class ActionServiceTest {
     void rejectsOpponentErrorForMissingTeam() {
         assertRejected(request(FIRST_SET_ID, null, MISSING_ID, OPPONENT_ERROR, POINT, 1_000), NotFoundException.class,
                 "Отбор с ID 999 не съществува.");
+    }
+
+    @Test
+    void historyListsActiveActionsAsTheRepositoryOrdersThem() {
+        Action serve = withId(Action.byPlayer(firstSet, ivan, SERVE, ACE, 5_000), 501);
+        Action opponentError = withId(Action.opponentError(firstSet, plovdiv, 1_000), 502);
+        when(matchRepository.existsById(MATCH_ID)).thenReturn(true);
+        when(actionRepository.findByMatchSetMatchIdAndVoidedAtIsNullOrderByIdAsc(MATCH_ID))
+                .thenReturn(List.of(serve, opponentError));
+
+        assertThat(actionService.findActive(MATCH_ID))
+                .extracting(ActionResponse::id, ActionResponse::matchPlayerId, ActionResponse::teamId,
+                        ActionResponse::type, ActionResponse::videoTimeMs)
+                .containsExactly(
+                        tuple(501L, IVAN_ID, null, SERVE, 5_000L),
+                        tuple(502L, null, PLOVDIV_ID, OPPONENT_ERROR, 1_000L));
+    }
+
+    @Test
+    void historyOfFinalizedMatchCanStillBeRead() {
+        match.finalizeAnalysis();
+        when(matchRepository.existsById(MATCH_ID)).thenReturn(true);
+        when(actionRepository.findByMatchSetMatchIdAndVoidedAtIsNullOrderByIdAsc(MATCH_ID)).thenReturn(List.of());
+
+        assertThat(actionService.findActive(MATCH_ID)).isEmpty();
+    }
+
+    @Test
+    void historyOfMissingMatchIs404() {
+        assertThatThrownBy(() -> actionService.findActive(MISSING_ID))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Мач с ID 999 не съществува.");
+        verify(actionRepository, never()).findByMatchSetMatchIdAndVoidedAtIsNullOrderByIdAsc(any());
     }
 
     private void assertRejected(ActionRequest request, Class<? extends RuntimeException> errorType, String message) {

@@ -569,7 +569,7 @@ JSON се обменя през HTTP между статичния frontend и b
 | `POST` | `/api/matches/{id}/sets` | Добавяне на следващия гейм; номерът се избира от сървъра, най-много 5, само в неприключен мач |
 | `POST` | `/api/matches/{id}/start` | `DRAFT` → `ACTIVE` |
 | `POST` | `/api/matches/{id}/finalize` | `ACTIVE` → `FINALIZED` |
-| `GET` / `POST` | `/api/matches/{id}/actions` | История / запис на действие |
+| `GET` / `POST` | `/api/matches/{id}/actions` | История (активните действия по ред на въвеждане; чете се и в приключен мач) / запис на действие |
 | `POST` | `/api/matches/{id}/undo` | Отмяна на последния активен запис |
 | `GET` | `/api/matches/{id}/statistics` | Отчет; по избор `matchPlayerId`, `setId` |
 
@@ -585,7 +585,7 @@ JSON се обменя през HTTP между статичния frontend и b
 }
 ```
 
-При `OPPONENT_ERROR` вместо `matchPlayerId` се изпраща `teamId` на отбора, който печели точката.
+При `OPPONENT_ERROR` вместо `matchPlayerId` се изпраща `teamId` на отбора, който печели точката. Времето е цяло число милисекунди: число с дробна част (например `872000.5`) се отхвърля с `400`, вместо да се отреже тихо, затова frontend-ът го закръгля преди заявката.
 
 Отговор `201 Created`:
 
