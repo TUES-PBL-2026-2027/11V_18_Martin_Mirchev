@@ -273,6 +273,106 @@ class ActionServiceTest {
         verify(actionRepository, never()).findByMatchSetMatchIdAndVoidedAtIsNullOrderByIdAsc(any());
     }
 
+    // Undo (task 4.1)
+
+    @Test
+    void actionToUndoIsTheLastEnteredActiveOne() {
+        Action lastEntered = withId(Action.byPlayer(firstSet, ivan, SERVE, ACE, 1_000), 502);
+        when(actionRepository.findFirstByMatchSetMatchIdAndVoidedAtIsNullOrderByIdDesc(MATCH_ID))
+                .thenReturn(Optional.of(lastEntered));
+
+        assertThat(actionService.findActionToUndo(MATCH_ID).id()).isEqualTo(502L);
+    }
+
+    @Test
+    void nothingToUndoIs409() {
+        when(actionRepository.findFirstByMatchSetMatchIdAndVoidedAtIsNullOrderByIdDesc(MATCH_ID))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> actionService.findActionToUndo(MATCH_ID))
+                .isInstanceOf(InvalidStateException.class)
+                .hasMessage("Няма действие за отмяна.");
+    }
+
+    @Test
+    void undoInFinalizedMatchIs409AndTheHistoryIsNotEvenRead() {
+        match.finalizeAnalysis();
+
+        assertThatThrownBy(() -> actionService.findActionToUndo(MATCH_ID))
+                .isInstanceOf(InvalidStateException.class)
+                .hasMessage("Отмяна е възможна само в мач в състояние ACTIVE, а мачът е FINALIZED.");
+        verify(actionRepository, never()).findFirstByMatchSetMatchIdAndVoidedAtIsNullOrderByIdDesc(any());
+    }
+
+    @Test
+    void undoInMissingMatchIs404() {
+        assertThatThrownBy(() -> actionService.findActionToUndo(MISSING_ID))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Мач с ID 999 не съществува.");
+    }
+
+    @Test
+    void voidActionMarksExactlyThatAction() {
+        Action action = withId(Action.byPlayer(firstSet, ivan, ATTACK, POINT, 1_000), 501);
+        when(actionRepository.findById(501L)).thenReturn(Optional.of(action));
+
+        ActionResponse response = actionService.voidAction(MATCH_ID, 501L);
+
+        assertThat(action.isVoided()).isTrue();
+        assertThat(response.id()).isEqualTo(501L);
+        assertThat(response.voidedAt()).isEqualTo(action.getVoidedAt());
+        verify(actionRepository, never()).delete(any());
+    }
+
+    @Test
+    void voidActionInFinalizedMatchIs409AndTheActionStaysActive() {
+        Action action = withId(Action.byPlayer(firstSet, ivan, ATTACK, POINT, 1_000), 501);
+        lenient().when(actionRepository.findById(501L)).thenReturn(Optional.of(action));
+        match.finalizeAnalysis();
+
+        assertThatThrownBy(() -> actionService.voidAction(MATCH_ID, 501L))
+                .isInstanceOf(InvalidStateException.class)
+                .hasMessage("Отмяна е възможна само в мач в състояние ACTIVE, а мачът е FINALIZED.");
+        assertThat(action.isVoided()).isFalse();
+    }
+
+    @Test
+    void voidActionOfAnotherMatchIs400AndTheActionStaysActive() {
+        Action action = withId(Action.byPlayer(otherMatchSet, ivanInOtherMatch, ATTACK, POINT, 1_000), 503);
+        when(actionRepository.findById(503L)).thenReturn(Optional.of(action));
+
+        assertThatThrownBy(() -> actionService.voidAction(MATCH_ID, 503L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Действие с ID 503 не е от този мач.");
+        assertThat(action.isVoided()).isFalse();
+    }
+
+    @Test
+    void voidActionTwiceIs409() {
+        Action action = withId(Action.byPlayer(firstSet, ivan, ATTACK, POINT, 1_000), 501);
+        when(actionRepository.findById(501L)).thenReturn(Optional.of(action));
+        actionService.voidAction(MATCH_ID, 501L);
+
+        assertThatThrownBy(() -> actionService.voidAction(MATCH_ID, 501L))
+                .isInstanceOf(InvalidStateException.class)
+                .hasMessage("Действие с ID 501 вече е отменено.");
+    }
+
+    @Test
+    void voidMissingActionIs404() {
+        assertThatThrownBy(() -> actionService.voidAction(MATCH_ID, MISSING_ID))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Действие с ID 999 не съществува.");
+    }
+
+    @Test
+    void voidActionInMissingMatchIs404() {
+        assertThatThrownBy(() -> actionService.voidAction(MISSING_ID, 501L))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Мач с ID 999 не съществува.");
+        verify(actionRepository, never()).findById(any());
+    }
+
     private void assertRejected(ActionRequest request, Class<? extends RuntimeException> errorType, String message) {
         assertThatThrownBy(() -> actionService.record(MATCH_ID, request))
                 .isInstanceOf(errorType)

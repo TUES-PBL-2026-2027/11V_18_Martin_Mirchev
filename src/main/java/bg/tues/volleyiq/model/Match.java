@@ -87,6 +87,11 @@ public class Match {
         requireStatus(MatchStatus.ACTIVE, "Действия се записват само в мач в състояние ACTIVE");
     }
 
+    /** Undo is part of the analysis: allowed while the match is active, never after it is finalized. */
+    public void ensureActionsCanBeUndone() {
+        requireStatus(MatchStatus.ACTIVE, "Отмяна е възможна само в мач в състояние ACTIVE");
+    }
+
     private void requireStatus(MatchStatus required, String message) {
         if (status != required) {
             throw new InvalidStateException("%s, а мачът е %s.".formatted(message, status));

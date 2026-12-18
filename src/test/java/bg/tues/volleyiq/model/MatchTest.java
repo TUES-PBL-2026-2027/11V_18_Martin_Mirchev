@@ -102,6 +102,25 @@ class MatchTest {
                 .hasMessage("Действия се записват само в мач в състояние ACTIVE, а мачът е FINALIZED.");
     }
 
+    @Test
+    void actionsCanBeUndoneInActiveMatch() {
+        activeMatch().ensureActionsCanBeUndone();
+    }
+
+    @Test
+    void actionsCannotBeUndoneInDraftMatch() {
+        assertThatThrownBy(newMatch()::ensureActionsCanBeUndone)
+                .isInstanceOf(InvalidStateException.class)
+                .hasMessage("Отмяна е възможна само в мач в състояние ACTIVE, а мачът е DRAFT.");
+    }
+
+    @Test
+    void actionsCannotBeUndoneInFinalizedMatch() {
+        assertThatThrownBy(finalizedMatch()::ensureActionsCanBeUndone)
+                .isInstanceOf(InvalidStateException.class)
+                .hasMessage("Отмяна е възможна само в мач в състояние ACTIVE, а мачът е FINALIZED.");
+    }
+
     private static Match newMatch() {
         return new Match(new Team("Volley Sofia"), new Team("Volley Plovdiv"), LocalDate.of(2026, 12, 12), null);
     }

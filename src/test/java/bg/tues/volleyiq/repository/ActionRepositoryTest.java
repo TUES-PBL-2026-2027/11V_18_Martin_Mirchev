@@ -20,7 +20,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static bg.tues.volleyiq.DatabaseErrors.CHECK_VIOLATION;
 import static bg.tues.volleyiq.DatabaseErrors.sqlStateOf;
@@ -36,7 +38,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.groups.Tuple.tuple;
 
-/** Actions of a match: saving, entry order, undone actions and the database checks, against Testcontainers PostgreSQL. */
+/**
+ * Actions of a match: saving, entry order, undone actions, the action Undo cancels and the database checks,
+ * against Testcontainers PostgreSQL.
+ */
 @DataJpaTest
 @Import(TestcontainersConfiguration.class)
 class ActionRepositoryTest {
@@ -131,6 +136,97 @@ class ActionRepositoryTest {
     }
 
     @Test
+    void actionToUndoIsTheLastEnteredNotTheLatestInTheVideo() {
+        actionRepository.save(Action.byPlayer(firstSet, ivan, SERVE, ACE, 5_000));
+        // Entered last, but earlier in the video than the serve: this is the one Undo cancels.
+        Action reception = actionRepository.save(Action.byPlayer(firstSet, asen, RECEPTION, GOOD, 3_000));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(lastActive(match)).map(Action::getId).contains(reception.getId());
+    }
+
+    @Test
+    void actionToUndoSkipsUndoneActionsAndOtherMatches() {
+        Action kept = actionRepository.save(Action.byPlayer(firstSet, ivan, SERVE, ACE, 1_000));
+        Action undone = actionRepository.save(Action.byPlayer(firstSet, asen, ATTACK, POINT, 2_000));
+        Match rematch = entityManager.persist(new Match(sofia, plovdiv, LocalDate.of(2026, 12, 19), null));
+        MatchSet rematchSet = entityManager.persist(new MatchSet(rematch, 1));
+        MatchPlayer ivanInRematch = entityManager.persist(new MatchPlayer(rematch, ivanPetrov, sofia, 7));
+        // The newest row of all, but in another match.
+        Action otherMatch = actionRepository.save(Action.byPlayer(rematchSet, ivanInRematch, SERVE, ACE, 3_000));
+        entityManager.flush();
+        jdbcTemplate.update("UPDATE actions SET voided_at = now() WHERE id = ?", undone.getId());
+        entityManager.clear();
+
+        assertThat(lastActive(match)).map(Action::getId).contains(kept.getId());
+        assertThat(lastActive(rematch)).map(Action::getId).contains(otherMatch.getId());
+    }
+
+    @Test
+    void nothingToUndoWhenThereAreNoActiveActions() {
+        Action undone = actionRepository.save(Action.byPlayer(firstSet, ivan, SERVE, ACE, 1_000));
+        entityManager.flush();
+        jdbcTemplate.update("UPDATE actions SET voided_at = now() WHERE id = ?", undone.getId());
+        entityManager.clear();
+
+        assertThat(lastActive(match)).isEmpty();
+    }
+
+    @Test
+    void actionToUndoComesWithItsSetPlayerAndTeam() {
+        actionRepository.save(Action.opponentError(secondSet, plovdiv, 4_000));
+        entityManager.flush();
+        entityManager.clear();
+
+        Action action = lastActive(match).orElseThrow();
+        entityManager.clear();
+
+        // Read after the persistence context is closed: anything not fetched with the query would fail here.
+        assertThat(action.getMatchSet().getSetNumber()).isEqualTo(2);
+        assertThat(action.getTeam().getName()).isEqualTo("Volley Plovdiv");
+        assertThat(action.getMatchPlayer()).isNull();
+    }
+
+    @Test
+    void undoIsSavedAsTheMomentInVoidedAtAndTheRowStays() {
+        Action action = actionRepository.save(Action.byPlayer(firstSet, ivan, SERVE, ACE, 1_000));
+        entityManager.flush();
+        entityManager.clear();
+
+        actionRepository.findById(action.getId()).orElseThrow().markVoided();
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT voided_at IS NOT NULL FROM actions WHERE id = ?", Boolean.class, action.getId()))
+                .isTrue();
+        assertThat(activeActions()).isEmpty();
+        assertThat(lastActive(match)).isEmpty();
+    }
+
+    @Test
+    void repeatedUndoWalksBackInEntryOrder() {
+        Action serve = actionRepository.save(Action.byPlayer(firstSet, ivan, SERVE, ACE, 9_000));
+        Action attack = actionRepository.save(Action.byPlayer(firstSet, asen, ATTACK, POINT, 1_000));
+        Action reception = actionRepository.save(Action.byPlayer(firstSet, asen, RECEPTION, GOOD, 5_000));
+        entityManager.flush();
+        entityManager.clear();
+
+        List<Long> undoneInOrder = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            Action last = lastActive(match).orElseThrow();
+            last.markVoided();
+            entityManager.flush();
+            entityManager.clear();
+            undoneInOrder.add(last.getId());
+        }
+
+        assertThat(undoneInOrder).containsExactly(reception.getId(), attack.getId(), serve.getId());
+        assertThat(lastActive(match)).isEmpty();
+    }
+
+    @Test
     void databaseRejectsNegativeVideoTime() {
         assertThatThrownBy(() -> jdbcTemplate.update(INSERT_ACTION,
                 firstSet.getId(), ivan.getId(), null, "SERVE", "ACE", -1))
@@ -175,6 +271,10 @@ class ActionRepositoryTest {
 
     private List<Action> activeActions() {
         return actionRepository.findByMatchSetMatchIdAndVoidedAtIsNullOrderByIdAsc(match.getId());
+    }
+
+    private Optional<Action> lastActive(Match ofMatch) {
+        return actionRepository.findFirstByMatchSetMatchIdAndVoidedAtIsNullOrderByIdDesc(ofMatch.getId());
     }
 
     private static String playerName(Action action) {

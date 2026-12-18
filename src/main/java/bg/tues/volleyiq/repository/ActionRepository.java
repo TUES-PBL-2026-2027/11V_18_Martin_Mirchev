@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 /** Actions are found through their set's match. "Active" means not undone ({@code voidedAt} is empty). */
 public interface ActionRepository extends JpaRepository<Action, Long> {
@@ -15,4 +16,8 @@ public interface ActionRepository extends JpaRepository<Action, Long> {
      */
     @EntityGraph(attributePaths = {"matchSet", "matchPlayer.player", "team"})
     List<Action> findByMatchSetMatchIdAndVoidedAtIsNullOrderByIdAsc(Long matchId);
+
+    /** The active action of a match that was entered last: the one Undo cancels. Not the latest in the video. */
+    @EntityGraph(attributePaths = {"matchSet", "matchPlayer", "team"})
+    Optional<Action> findFirstByMatchSetMatchIdAndVoidedAtIsNullOrderByIdDesc(Long matchId);
 }

@@ -1,5 +1,6 @@
 package bg.tues.volleyiq.model;
 
+import bg.tues.volleyiq.exception.InvalidStateException;
 import jakarta.persistence.CheckConstraint;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -99,6 +100,23 @@ public class Action {
     /** A point won through an opponent's error: it has no player and belongs to the team that won the point. */
     public static Action opponentError(MatchSet matchSet, Team team, long videoTimeMs) {
         return new Action(matchSet, null, team, ActionType.OPPONENT_ERROR, Outcome.POINT, videoTimeMs);
+    }
+
+    /**
+     * Undo: the action stops counting, but stays in the database with the moment it was undone.
+     * The new value is saved when the transaction commits (JPA dirty checking).
+     *
+     * @throws InvalidStateException if the action is already undone
+     */
+    public void markVoided() {
+        if (isVoided()) {
+            throw new InvalidStateException("Действие с ID %d вече е отменено.".formatted(id));
+        }
+        voidedAt = Instant.now();
+    }
+
+    public boolean isVoided() {
+        return voidedAt != null;
     }
 
     public Long getId() {

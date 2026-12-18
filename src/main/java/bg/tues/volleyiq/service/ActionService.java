@@ -22,8 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Recording and listing the actions of a match. The checks here are the rules between tables that foreign keys alone
- * cannot guarantee: the set and the player must be from the same match as the action.
+ * Recording, listing and undoing the actions of a match. The checks here are the rules between tables
+ * that foreign keys alone cannot guarantee: the set and the player must be from the same match as the action.
  */
 @Service
 @Transactional(readOnly = true)
@@ -72,7 +72,7 @@ public class ActionService {
      */
     @Transactional
     public ActionResponse record(Long matchId, ActionRequest request) {
-        Match match = matchRepository.findById(matchId).orElseThrow(() -> new NotFoundException("Мач", matchId));
+        Match match = findMatch(matchId);
         match.ensureActionsCanBeRecorded();
         if (request.videoTimeMs() < 0) {
             throw new BusinessRuleException("Времето във видеото не може да е отрицателно.");
@@ -86,6 +86,40 @@ public class ActionService {
                 ? opponentError(match, set, request)
                 : byPlayer(match, set, request);
         return ActionResponse.from(actionRepository.save(action));
+    }
+
+    /**
+     * The action Undo would cancel: the active action of the match that was entered last.
+     * "Last" is by order of entry (ID), not by video time, and it is read from the database every time,
+     * so the answer is the same after a restart.
+     *
+     * @throws NotFoundException     if the match does not exist
+     * @throws InvalidStateException if the match is not active, or it has no active action left
+     */
+    public ActionResponse findActionToUndo(Long matchId) {
+        findMatch(matchId).ensureActionsCanBeUndone();
+        return actionRepository.findFirstByMatchSetMatchIdAndVoidedAtIsNullOrderByIdDesc(matchId)
+                .map(ActionResponse::from)
+                .orElseThrow(() -> new InvalidStateException("Няма действие за отмяна."));
+    }
+
+    /**
+     * Undoes exactly one action: it is marked with {@code voidedAt} and stays in the database.
+     *
+     * @throws NotFoundException     if the match or the action does not exist
+     * @throws InvalidStateException if the match is not active, or the action is already undone
+     * @throws BusinessRuleException if the action is from another match
+     */
+    @Transactional
+    public ActionResponse voidAction(Long matchId, Long actionId) {
+        findMatch(matchId).ensureActionsCanBeUndone();
+        Action action = actionRepository.findById(actionId)
+                .orElseThrow(() -> new NotFoundException("Действие", actionId));
+        if (!action.getMatchSet().getMatch().getId().equals(matchId)) {
+            throw new BusinessRuleException("Действие с ID %d не е от този мач.".formatted(actionId));
+        }
+        action.markVoided();
+        return ActionResponse.from(action);
     }
 
     /** An opponent error has no player; it belongs to the team in the match that won the point. */
@@ -119,6 +153,10 @@ public class ActionService {
                     "Участник с ID %d не е от състава на този мач.".formatted(request.matchPlayerId()));
         }
         return Action.byPlayer(set, player, request.type(), request.outcome(), request.videoTimeMs());
+    }
+
+    private Match findMatch(Long matchId) {
+        return matchRepository.findById(matchId).orElseThrow(() -> new NotFoundException("Мач", matchId));
     }
 
     private MatchSet findSetOf(Match match, Long setId) {
